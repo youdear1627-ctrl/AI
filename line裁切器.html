@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>讓AI解決我的生活大小事_施惠蓁LINE貼圖裁切器</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --primary: #06c755;
+      --primary-dark: #05a847;
+      --accent: #2563eb;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: linear-gradient(135deg, #06c755 0%, #0ea5e9 100%);
+      color: #fff;
+      padding: 18px 24px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.2rem, 2.4vw, 1.8rem);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+
+    @media (max-width: 960px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+      border: 1px solid var(--border);
+    }
+
+    .left-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-self: start;
+      position: sticky;
+      top: 20px;
+    }
+
+    @media (max-width: 960px) {
+      .left-panel {
+        position: static;
+      }
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #111827;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-upload {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-upload:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    .btn-zip {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-zip:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-all {
+      background: #111827;
+      color: #fff;
+    }
+
+    .btn-all:hover:not(:disabled) {
+      background: #374151;
+    }
+
+    .grid-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .grid-option {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+      background: #fff;
+      transition: all 0.15s ease;
+    }
+
+    .grid-option.active {
+      border-color: var(--primary);
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+    }
+
+    .status-text {
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      line-height: 1.5;
+    }
+
+    .right-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .checkerboard {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+        linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    .preview-box {
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+
+    .preview-box img {
+      max-width: 100%;
+      max-height: 420px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    .cropped-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .cropped-grid.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cropped-grid.cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .cropped-grid.cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .tile-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tile-card canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      display: block;
+    }
+
+    .tile-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .tile-download {
+      border: none;
+      background: #eef2ff;
+      color: #3730a3;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tile-download:hover {
+      background: #e0e7ff;
+    }
+
+    .empty-tip {
+      color: var(--muted);
+      font-size: 0.95rem;
+      text-align: center;
+      padding: 28px 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>讓AI解決我的生活大小事_施惠蓁LINE貼圖裁切器</h1>
+  </header>
+
+  <main class="container">
+    <aside class="panel left-panel">
+      <div>
+        <div class="section-title">1. 上傳圖片</div>
+        <input type="file" id="fileInput" accept="image/*" hidden />
+        <button type="button" class="btn btn-upload" id="uploadBtn">上傳圖片</button>
+      </div>
+
+      <div>
+        <div class="section-title">2. 切割張數（依原始圖片尺寸平均切割）</div>
+        <div class="grid-options" id="gridOptions">
+          <div class="grid-option" data-grid="2">4格<br><small>2×2</small></div>
+          <div class="grid-option" data-grid="3">9格<br><small>3×3</small></div>
+          <div class="grid-option active" data-grid="4">16格<br><small>4×4</small></div>
+        </div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-row">
+          <span>去背容差（#00FF00 相近色）</span>
+          <span id="toleranceValue">95</span>
+        </div>
+        <input type="range" id="toleranceInput" min="20" max="180" value="95" />
+
+        <div class="slider-row">
+          <span>邊緣羽化柔化</span>
+          <span id="featherValue">25</span>
+        </div>
+        <input type="range" id="featherInput" min="0" max="60" value="25" />
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="btn btn-zip" id="downloadZipBtn" disabled>
+          下載 ZIP 壓縮檔
+        </button>
+        <button type="button" class="btn btn-all" id="downloadAllBtn" disabled>
+          下載所有圖片（非ZIP）
+        </button>
+      </div>
+
+      <div class="status-text" id="statusText">
+        尚未上傳圖片。ZIP 內含：每張 320×320 PNG、第 1 張縮放為 240×240 的 main.png、以及 96×74 的 tab.png。
+      </div>
+    </aside>
+
+    <section class="right-panel">
+      <div class="panel">
+        <div class="section-title">瀏覽上傳的圖片</div>
+        <div class="preview-box" id="originalPreview">
+          <div class="empty-tip">請先從左側點擊「上傳圖片」選擇貼圖底圖（例如 4×4 綠幕貼圖）。</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title">切割後的圖片（已自動去除 #00FF00 及相近綠幕背景）</div>
+        <div class="cropped-grid cols-4" id="croppedGrid">
+          <div class="empty-tip" style="grid-column: 1 / -1;">切割結果將顯示於此。</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const gridOptions = document.getElementById("gridOptions");
+    const toleranceInput = document.getElementById("toleranceInput");
+    const featherInput = document.getElementById("featherInput");
+    const toleranceValue = document.getElementById("toleranceValue");
+    const featherValue = document.getElementById("featherValue");
+    const downloadZipBtn = document.getElementById("downloadZipBtn");
+    const downloadAllBtn = document.getElementById("downloadAllBtn");
+    const originalPreview = document.getElementById("originalPreview");
+    const croppedGrid = document.getElementById("croppedGrid");
+    const statusText = document.getElementById("statusText");
+
+    let sourceImage = null;
+    let gridSize = 4; // 2 -> 4格, 3 -> 9格, 4 -> 16格
+    let stickerCanvases = []; // 儲存每張 320x320 去背後 canvas
+
+    uploadBtn.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          originalPreview.innerHTML = "";
+          const previewImg = document.createElement("img");
+          previewImg.src = ev.target.result;
+          previewImg.alt = "上傳的原始圖片";
+          originalPreview.appendChild(previewImg);
+          processAndSlice();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    gridOptions.addEventListener("click", (e) => {
+      const option = e.target.closest(".grid-option");
+      if (!option) return;
+      gridSize = Number(option.dataset.grid);
+      gridOptions.querySelectorAll(".grid-option").forEach((el) => {
+        el.classList.toggle("active", el === option);
+      });
+      croppedGrid.className = `cropped-grid cols-${gridSize}`;
+      if (sourceImage) processAndSlice();
+    });
+
+    toleranceInput.addEventListener("input", () => {
+      toleranceValue.textContent = toleranceInput.value;
+      if (sourceImage) processAndSlice();
+    });
+
+    featherInput.addEventListener("input", () => {
+      featherValue.textContent = featherInput.value;
+      if (sourceImage) processAndSlice();
+    });
+
+    // 計算 RGB 與 #00FF00 (0, 255, 0) 的加權色差 + 綠通道主導度，確保去除相近綠幕與溢色
+    function removeGreenScreen(canvas, tolerance, feather) {
+      const ctx = canvas.getContext("2d");
+      const { width, height } = canvas;
+      const imgData = ctx.getImageData(0, 0, width, height);
+      const data = imgData.data;
+
+      const innerTol = Math.max(0, tolerance - feather);
+      const outerTol = tolerance + feather;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const a = data[i + 3];
+        if (a === 0) continue;
+
+        // 歐氏距離至 #00FF00 (0, 255, 0)
+        const dist = Math.sqrt(r * r + (255 - g) * (255 - g) + b * b);
+
+        // 額外判斷「明顯偏綠」的像素（避免邊緣殘留亮綠光暈）
+        const greenDominance = g - Math.max(r, b);
+
+        let alphaFactor = 1;
+        if (dist <= innerTol || (g > 150 && greenDominance > 95 && dist < outerTol + 35)) {
+          alphaFactor = 0;
+        } else if (dist < outerTol) {
+          alphaFactor = (dist - innerTol) / Math.max(1, outerTol - innerTol);
+        }
+
+        // 輕微去溢色（Despill）
+        if (alphaFactor > 0 && greenDominance > 30) {
+          const despill = Math.min(g, Math.max(r, b));
+          data[i + 1] = Math.round(g * (1 - (1 - alphaFactor) * 0.6) + despill * ((1 - alphaFactor) * 0.6));
+        }
+
+        data[i + 3] = Math.round(a * alphaFactor);
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function createResizedCanvas(sourceCanvas, targetW, targetH, contain = false) {
+      const out = document.createElement("canvas");
+      out.width = targetW;
+      out.height = targetH;
+      const ctx = out.getContext("2d");
+      ctx.clearRect(0, 0, targetW, targetH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      if (!contain) {
+        ctx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
+      } else {
+        const scale = Math.min(targetW / sourceCanvas.width, targetH / sourceCanvas.height);
+        const drawW = Math.round(sourceCanvas.width * scale);
+        const drawH = Math.round(sourceCanvas.height * scale);
+        const dx = Math.floor((targetW - drawW) / 2);
+        const dy = Math.floor((targetH - drawH) / 2);
+        ctx.drawImage(sourceCanvas, dx, dy, drawW, drawH);
+      }
+      return out;
+    }
+
+    function processAndSlice() {
+      if (!sourceImage) return;
+
+      const tolerance = Number(toleranceInput.value);
+      const feather = Number(featherInput.value);
+      const total = gridSize * gridSize;
+
+      const tileW = sourceImage.width / gridSize;
+      const tileH = sourceImage.height / gridSize;
+
+      stickerCanvases = [];
+      croppedGrid.className = `cropped-grid cols-${gridSize}`;
+      croppedGrid.innerHTML = "";
+
+      let index = 1;
+      for (let row = 0; row < gridSize; row++) {
+        for (let col = 0; col < gridSize; col++) {
+          const sx = Math.round(col * tileW);
+          const sy = Math.round(row * tileH);
+          const sw = Math.round((col + 1) * tileW) - sx;
+          const sh = Math.round((row + 1) * tileH) - sy;
+
+          // 先以原始裁切尺寸去背，再縮放至 320x320，邊緣更乾淨
+          const rawTile = document.createElement("canvas");
+          rawTile.width = sw;
+          rawTile.height = sh;
+          const rawCtx = rawTile.getContext("2d");
+          rawCtx.drawImage(sourceImage, sx, sy, sw, sh, 0, 0, sw, sh);
+          removeGreenScreen(rawTile, tolerance, feather);
+
+          const sticker320 = createResizedCanvas(rawTile, 320, 320, false);
+          stickerCanvases.push(sticker320);
+
+          const card = document.createElement("div");
+          card.className = "tile-card";
+
+          const displayCanvas = createResizedCanvas(sticker320, 320, 320, false);
+          displayCanvas.classList.add("checkerboard");
+          card.appendChild(displayCanvas);
+
+          const meta = document.createElement("div");
+          meta.className = "tile-meta";
+          const fileNum = String(index).padStart(2, "0");
+          meta.innerHTML = `<span>#${fileNum} (320×320)</span>`;
+
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "tile-download";
+          dlBtn.textContent = "下載";
+          dlBtn.addEventListener("click", () => {
+            downloadCanvasPNG(sticker320, `sticker_${fileNum}.png`);
+          });
+
+          meta.appendChild(dlBtn);
+          card.appendChild(meta);
+          croppedGrid.appendChild(card);
+
+          index++;
+        }
+      }
+
+      downloadZipBtn.disabled = false;
+      downloadAllBtn.disabled = false;
+      statusText.textContent = `已完成 ${total} 格切割（原圖 ${sourceImage.width}×${sourceImage.height}），每張皆為 320×320 去背 PNG。`;
+    }
+
+    function canvasToBlob(canvas) {
+      return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
+    }
+
+    function downloadCanvasPNG(canvas, filename) {
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = filename;
+      link.click();
+    }
+
+    downloadAllBtn.addEventListener("click", async () => {
+      if (!stickerCanvases.length) return;
+      for (let i = 0; i < stickerCanvases.length; i++) {
+        const fileNum = String(i + 1).padStart(2, "0");
+        downloadCanvasPNG(stickerCanvases[i], `sticker_${fileNum}.png`);
+        await new Promise((r) => setTimeout(r, 140));
+      }
+      statusText.textContent = `已觸發下載全部 ${stickerCanvases.length} 張 320×320 PNG 圖片。`;
+    });
+
+    downloadZipBtn.addEventListener("click", async () => {
+      if (!stickerCanvases.length) return;
+      if (typeof JSZip === "undefined") {
+        alert("JSZip 載入失敗，請檢查網路連線後再試。");
+        return;
+      }
+
+      downloadZipBtn.disabled = true;
+      statusText.textContent = "正在打包 ZIP 壓縮檔，請稍候...";
+
+      try {
+        const zip = new JSZip();
+
+        for (let i = 0; i < stickerCanvases.length; i++) {
+          const fileNum = String(i + 1).padStart(2, "0");
+          const blob = await canvasToBlob(stickerCanvases[i]);
+          zip.file(`sticker_${fileNum}.png`, blob);
+        }
+
+        // 第 1 張產生 main.png (240x240) 與 tab.png (96x74)
+        const firstCanvas = stickerCanvases[0];
+        const mainCanvas = createResizedCanvas(firstCanvas, 240, 240, false);
+        const tabCanvas = createResizedCanvas(firstCanvas, 96, 74, true);
+
+        zip.file("main.png", await canvasToBlob(mainCanvas));
+        zip.file("tab.png", await canvasToBlob(tabCanvas));
+
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(zipBlob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `施惠蓁LINE貼圖_${gridSize * gridSize}格.zip`;
+        link.click();
+        URL.revokeObjectURL(url);
+
+        statusText.textContent = `ZIP 下載完成！包含 ${stickerCanvases.length} 張 320×320 貼圖、main.png (240×240) 與 tab.png (96×74)。`;
+      } finally {
+        downloadZipBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
